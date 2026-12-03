@@ -46,6 +46,12 @@ export default function VisualizationsPage() {
         >
           Voting Districts
         </Link>
+        <a
+          href="/voting-failure-gallery.html"
+          className="text-blue-600 hover:underline font-medium"
+        >
+          Voting Failure Gallery
+        </a>
       </nav>
       <ElectionViz />
     </main>

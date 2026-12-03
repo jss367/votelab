@@ -47,6 +47,9 @@ function Navigation() {
         <Link href="/districts" className="hover:underline">
           Voting Districts
         </Link>
+        <a href="/voting-failure-gallery.html" className="hover:underline">
+          Voting Failure Gallery
+        </a>
       </div>
     </nav>
   );
