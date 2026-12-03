@@ -40,6 +40,11 @@ export default function Home() {
                 </Link>
               </li>
             ))}
+            <li>
+              <a href="/voting-failure-gallery.html" className="text-blue-600 hover:underline">
+                Voting Failure Gallery
+              </a>
+            </li>
           </ul>
         </section>
 

@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voting Failure Gallery</title>
+<style>
+/* Layout: one reading column; each option is a section with a control row, a chart stage, and a two-line verdict. */
+:root {
+  /* local fallbacks for a plain browser; the host's own tokens are never redefined */
+  --vlf-bg: #f9f9f7; --vlf-fg: #0b0b0b; --vlf-card: #fcfcfb; --vlf-muted: #efeeea;
+  --vlf-mfg: #52514e; --vlf-border: #e1e0d9; --vlf-primary: #0b0b0b; --vlf-primary-fg: #fcfcfb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --vlf-bg: #0d0d0d; --vlf-fg: #f0efec; --vlf-card: #1a1a19; --vlf-muted: #262624;
+    --vlf-mfg: #c3c2b7; --vlf-border: #2c2c2a; --vlf-primary: #f0efec; --vlf-primary-fg: #0d0d0d;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--background, var(--vlf-bg));
+  color: var(--foreground, var(--vlf-fg));
+  font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+  font-size: 14px; line-height: 1.5;
+}
+.vl {
+  --vl-fg: var(--foreground, var(--vlf-fg));
+  --vl-card: var(--card, var(--vlf-card));
+  --vl-muted: var(--muted, var(--vlf-muted));
+  --vl-mfg: var(--muted-foreground, var(--vlf-mfg));
+  --vl-border: var(--border, var(--vlf-border));
+  --vl-primary: var(--primary, var(--vlf-primary));
+  --vl-primary-fg: var(--primary-foreground, var(--vlf-primary-fg));
+  /* candidate identity: fixed order, validated for color-vision deficiency */
+  --vl-a: #2a78d6; --vl-b: #eb6834; --vl-c: #1baf7a; --vl-d: #eda100; --vl-e: #e87ba4;
+  --vl-d-ink: #0b0b0b; --vl-crit: #d03b3b;
+  max-width: 980px; margin: 0 auto; padding-block: 24px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.vl.vl-dark { --vl-a: #3987e5; --vl-b: #d95926; --vl-c: #199e70; --vl-d: #c98500; --vl-e: #d55181; --vl-d-ink: #ffffff; }
+
+.home-link { display: inline-block; margin-bottom: 12px; color: var(--vl-fg); }
+h1 { font-size: 24px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 18px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.005em; }
+p { margin: 0; }
+.lede, .deck { max-width: 68ch; }
+.deck { color: var(--vl-fg); }
+.small { font-size: 12.5px; color: var(--vl-mfg); }
+section { padding-block: 28px 4px; margin-top: 28px; border-top: 1px solid var(--vl-border); }
+
+.key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 14px; font-size: 12.5px; color: var(--vl-mfg); align-items: center; }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 11px; height: 11px; border-radius: 2px; display: inline-block; flex: none; }
+.sw.wide { width: 22px; }
+.k0 { background: var(--vl-a); } .k1 { background: var(--vl-b); } .k2 { background: var(--vl-c); }
+.k3 { background: var(--vl-d); } .k4 { background: var(--vl-e); }
+.sw.palebox { opacity: .28; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--vl-fg); }
+
+.ctl { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin: 14px 0 12px; }
+.grp { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lab { font-size: 12px; color: var(--vl-mfg); }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--vl-border); border-radius: 7px; overflow: hidden; background: var(--vl-card); }
+.seg button {
+  font: inherit; font-size: 12.5px; padding: 5px 10px; border: 0; border-right: 1px solid var(--vl-border);
+  background: transparent; color: var(--vl-fg); cursor: pointer;
+}
+.seg button:last-child { border-right: 0; }
+.seg button:hover { background: var(--accent, var(--vlf-muted)); color: var(--accent-foreground, var(--vlf-fg)); }
+.seg button[aria-pressed="true"] { background: var(--vl-primary); color: var(--vl-primary-fg); }
+.seg button:focus-visible, input[type=range]:focus-visible { outline: 2px solid var(--ring, #2a78d6); outline-offset: -2px; }
+input[type=range] { width: 130px; accent-color: var(--vl-primary); }
+output { font-size: 12.5px; font-variant-numeric: tabular-nums; min-width: 2.6em; }
+
+.stage { background: var(--vl-card); color: var(--card-foreground, var(--vl-fg)); border: 1px solid var(--vl-border); border-radius: var(--radius, 8px); padding: 14px; }
+.note { margin: 0 0 12px; max-width: 72ch; font-size: 13px; }
+.maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; }
+.maps.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 620px) { .maps, .maps.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.panel { margin: 0; min-width: 0; }
+.panel figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 12.5px; margin-bottom: 5px; flex-wrap: wrap; }
+.pn { font-weight: 600; }
+.pv { color: var(--vl-mfg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pv b { color: var(--vl-fg); font-weight: 600; }
+.panel canvas { width: 100%; aspect-ratio: 1; display: block; border: 1px solid var(--vl-border); border-radius: 4px; touch-action: pan-y; cursor: crosshair; }
+.panel canvas.tri { aspect-ratio: 1 / 0.94; border: 0; }
+
+.insp { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--vl-border); display: grid; gap: 8px; font-size: 12.5px; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--vl-mfg); }
+.facts b { color: var(--vl-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.facts > span { display: inline-flex; flex-wrap: wrap; gap: 3px 8px; align-items: center; }
+.results { display: flex; flex-wrap: wrap; gap: 6px; }
+.res { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--vl-border); border-radius: 6px; padding: 3px 8px; }
+.res .rn { color: var(--vl-mfg); }
+.res.fail { border-color: var(--vl-crit); }
+.tag { font-size: 11px; font-weight: 600; letter-spacing: .03em; display: inline-flex; gap: 3px; }
+.tag i { font-style: normal; color: var(--vl-crit); }
+
+.ramp { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--vl-mfg); margin-bottom: 12px; flex-wrap: wrap; }
+.ramp i { width: 150px; height: 10px; border-radius: 2px; border: 1px solid var(--vl-border); display: inline-block; }
+.ramp b { color: var(--vl-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.strips { display: grid; grid-template-columns: minmax(84px, 150px) minmax(0, 1fr) 96px; gap: 6px 10px; align-items: center; position: relative; }
+.strips .sl { font-size: 12.5px; font-weight: 600; min-width: 0; }
+.strips .sl.ref { font-weight: 400; color: var(--vl-mfg); font-size: 12px; line-height: 1.25; }
+.strips svg { width: 100%; height: 20px; display: block; cursor: crosshair; }
+.strips svg.thin { height: 8px; }
+.strips .sv { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; color: var(--vl-mfg); white-space: nowrap; }
+.strips .sv b { color: var(--vl-fg); font-weight: 600; }
+.axis { position: relative; height: 24px; }
+@media (max-width: 560px) {
+  .strips { grid-template-columns: 86px minmax(0, 1fr) 56px; gap: 6px 8px; }
+  .strips .sl { font-size: 12px; line-height: 1.2; }
+  .strips .sv { white-space: normal; line-height: 1.2; font-size: 11.5px; }
+}
+.axis .tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 12px; color: var(--vl-mfg); display: inline-flex; flex-direction: column; align-items: center; gap: 1px; white-space: nowrap; }
+.axis .tick::before { content: ""; width: 1px; height: 5px; background: var(--vl-mfg); }
+.strips .cap { text-align: center; font-size: 12px; color: var(--vl-mfg); line-height: 1.3; }
+.guide { position: absolute; top: 0; width: 0; border-left: 1.5px solid var(--vl-fg); pointer-events: none; }
+.f0 { fill: var(--vl-a); } .f1 { fill: var(--vl-b); } .f2 { fill: var(--vl-c); } .f3 { fill: var(--vl-d); } .f4 { fill: var(--vl-e); }
+.st0 { stroke: var(--vl-a); } .st1 { stroke: var(--vl-b); } .st2 { stroke: var(--vl-c); } .st3 { stroke: var(--vl-d); } .st4 { stroke: var(--vl-e); }
+.pale { fill-opacity: .28; }
+
+.two { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 700px) { .two { grid-template-columns: minmax(0, 1fr); } }
+.scroll { overflow-x: auto; }
+.bump { min-width: 440px; width: 100%; height: auto; display: block; }
+.bump text { font-family: inherit; }
+.bump .ax { fill: var(--vl-mfg); font-size: 12px; }
+.bump .axb { fill: var(--vl-fg); font-size: 12px; font-weight: 600; }
+.bump .band { fill: var(--vl-muted); }
+.bump .ln { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.bump .nd { stroke: var(--vl-card); stroke-width: 2; }
+.bump .nt { fill: #fff; font-size: 12px; font-weight: 700; }
+.bump .nt.dk { fill: var(--vl-d-ink); }
+.ballots { display: grid; gap: 6px; font-size: 12.5px; margin: 0; padding: 0; list-style: none; }
+.ballots li { display: flex; gap: 10px; align-items: center; }
+.ballots .cnt { width: 4.6em; color: var(--vl-mfg); font-variant-numeric: tabular-nums; flex: none; }
+.ballots .ord { display: inline-flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.ballots .ord em { font-style: normal; color: var(--vl-mfg); }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 12.5px; }
+.ev { margin-top: 14px; border-top: 1px solid var(--vl-border); }
+.ev th, .ev td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--vl-border); vertical-align: top; }
+.ev th { font-weight: 600; white-space: nowrap; }
+.ev td.num { font-variant-numeric: tabular-nums; }
+.mx { border-spacing: 2px; font-variant-numeric: tabular-nums; min-width: 560px; }
+.mx thead th { font-weight: 500; text-align: right; vertical-align: bottom; padding: 4px 6px 6px; color: var(--vl-mfg); font-size: 12px; line-height: 1.3; width: 16%; }
+.mx tbody th { text-align: left; font-weight: 600; padding: 6px 10px 6px 0; white-space: nowrap; }
+.mx td { padding: 7px 8px; text-align: right; border-radius: 3px; }
+.mx td.never { color: var(--vl-mfg); }
+
+.verdict { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 14px 0 0; font-size: 13px; max-width: 78ch; }
+.verdict dt { color: var(--vl-mfg); white-space: nowrap; }
+.verdict dd { margin: 0; }
+#themeprobe { position: absolute; width: 0; height: 0; visibility: hidden; background: var(--vl-card); color: var(--vl-fg); border: 0 solid var(--vl-border); }
+@media (prefers-reduced-motion: no-preference) { .seg button { transition: background-color .12s; } }
+</style>
+</head>
+<body>
+<main class="vl" id="vl">
+  <i id="themeprobe"></i>
+  <header>
+    <a class="home-link" href="/">VoteLab home</a>
+    <h1>Voting Failure Gallery</h1>
+    <p class="lede">Explore seven ways voting methods can pick different winners. In the maps, voters prefer candidates closer to them. Drag a candidate to see where the winners change, then explore the ranked-ballot examples below.</p>
+    <div class="key" aria-label="Color key">
+      <span><i class="sw k0"></i>A</span><span><i class="sw k1"></i>B</span><span><i class="sw k2"></i>C</span>
+      <span><i class="sw wide k0 palebox"></i>Pale: the winner beats every rival head-to-head</span>
+      <span><i class="sw wide k0"></i>Solid: someone else won, which counts as a failure</span>
+    </div>
+  </header>
+
+  <section aria-labelledby="h-maps">
+    <h2 id="h-maps">Failure maps</h2>
+    <p class="deck">Each pixel is a whole election with the electorate centered on that spot. The amount of solid color is how much of opinion space a method gets wrong, and the hue says who gains.</p>
+    <div class="ctl">
+      <div class="grp"><span class="lab">Layout</span><div class="seg" id="c-preset"></div></div>
+      <div class="grp"><span class="lab">Highlight</span><div class="seg" id="c-lens"></div></div>
+      <div class="grp"><label class="lab" for="c-sigma">Voter spread</label><input type="range" id="c-sigma" min="0.08" max="0.6" step="0.01" value="0.4"><output id="o-sigma" for="c-sigma">0.40</output></div>
+      <div class="grp"><span class="lab">Approval ballots</span><div class="seg" id="c-appr"></div></div>
+    </div>
+    <div class="stage">
+      <p class="note" id="mapnote" aria-live="polite"></p>
+      <div class="maps" id="fmaps"></div>
+      <div class="insp" id="insp" aria-live="off"></div>
+    </div>
+    <p class="small" style="margin-top:8px">Drag a candidate to move it. Hover or tap a map to inspect the election at that spot. Fixed-radius approval means approving everyone within about 0.3 of you; relative means approving everyone nearer than halfway between your best and worst option.</p>
+    <dl class="verdict">
+      <dt>Shows well</dt><dd>How large each method's failure zone is and who benefits from it. Six methods compare at a glance, and any pixel can be opened into a concrete election.</dd>
+      <dt>Hides</dt><dd>How much a failure costs. A hair-thin miss and a blowout are the same color.</dd>
+    </dl>
+  </section>
+
+  <section aria-labelledby="h-regret">
+    <h2 id="h-regret">Regret maps</h2>
+    <p class="deck">The same elections, shaded by cost: how much farther the average voter sits from the winner than from the best candidate on offer. Blank means the best candidate won. These follow the layout above, and candidates can be dragged here too.</p>
+    <div class="stage" style="margin-top:14px">
+      <div class="ramp"><span>Extra distance to the winner, in % of map width</span><b>0</b><i id="rampbar"></i><b id="rampmax"></b></div>
+      <div class="maps" id="rmaps"></div>
+    </div>
+    <dl class="verdict">
+      <dt>Shows well</dt><dd>Severity. It separates harmless near-ties from expensive misses, and it can fault a method that passes every pass-or-fail test.</dd>
+      <dt>Hides</dt><dd>Who won and why. It needs the failure map beside it.</dd>
+    </dl>
+  </section>
+
+  <section aria-labelledby="h-strips">
+    <h2 id="h-strips">Winner strips</h2>
+    <p class="deck">A one-dimensional slice: three candidates on a line while the electorate slides from left to right. Every method shares one axis, so each row can be checked against the thin bar on top, which shows who beats both rivals head-to-head.</p>
+    <div class="ctl">
+      <div class="grp"><label class="lab" for="c-ssig">Voter spread</label><input type="range" id="c-ssig" min="0.1" max="0.5" step="0.01" value="0.3"><output id="o-ssig" for="c-ssig">0.30</output></div>
+    </div>
+    <div class="stage">
+      <div class="strips" id="strips1"></div>
+      <div class="insp" id="insp-s1"></div>
+    </div>
+    <dl class="verdict">
+      <dt>Shows well</dt><dd>Many methods in little space. Rows align, so a missing or shrunken band is obvious. Widen the voter spread and watch B vanish from plurality first, then from instant runoff.</dd>
+      <dt>Hides</dt><dd>Anything that needs two dimensions, such as a candidate off the main axis.</dd>
+    </dl>
+  </section>
+
+  <section aria-labelledby="h-path">
+    <h2 id="h-path">Support path</h2>
+    <p class="deck">Follow one electorate while voters defect to A. At the left edge, 36% rank A›B›C, 33.5% rank B›C›A and 30.5% rank C›A›B. Moving right, B›C›A voters switch to A›B›C, so A only ever gains. Solid marks a stretch where A has lost a race that A was already winning.</p>
+    <div class="stage" style="margin-top:14px">
+      <div class="strips" id="strips2"></div>
+      <div class="insp" id="insp-s2"></div>
+    </div>
+    <p class="small" style="margin-top:8px">Approval and STAR are left out here because these ballots carry rankings only.</p>
+    <dl class="verdict">
+      <dt>Shows well</dt><dd>Paradoxes that are about change, such as more support costing a win or a new candidate flipping the result. The story reads left to right.</dd>
+      <dt>Hides</dt><dd>How common the paradox is. One path is one anecdote.</dd>
+    </dl>
+  </section>
+
+  <section aria-labelledby="h-tri">
+    <h2 id="h-tri">Ballot triangle</h2>
+    <p class="deck">No geometry assumed. Each point is a split of first choices among three candidates, with unanimous electorates at the corners and the three thin lines marking 50%. Second choices follow a fixed pattern that you can switch.</p>
+    <div class="ctl">
+      <div class="grp"><span class="lab">Second choices</span><div class="seg" id="c-tpre"></div></div>
+      <div class="grp"><span class="lab">Highlight</span><div class="seg" id="c-tlens"></div></div>
+    </div>
+    <div class="stage">
+      <p class="note" id="trinote" aria-live="polite"></p>
+      <div class="maps four" id="tmaps"></div>
+      <div class="insp" id="insp-t"></div>
+    </div>
+    <dl class="verdict">
+      <dt>Shows well</dt><dd>The shape of each rule, free of any spatial model. Instant runoff's notched, non-convex regions stand out next to the clean thirds of plurality.</dd>
+      <dt>Hides</dt><dd>It only works for three candidates, and the second-choice pattern has to be fixed by hand.</dd>
+    </dl>
+  </section>
+
+  <section aria-labelledby="h-bump">
+    <h2 id="h-bump">Rank shuffle</h2>
+    <p class="deck">One set of 55 ranked ballots, counted five ways. Each column is a method and each line is a candidate's finishing place. All five candidates win under some method.</p>
+    <div class="stage" style="margin-top:14px">
+      <div class="two">
+        <div class="scroll" id="bump"></div>
+        <div>
+          <p class="small" style="margin-bottom:8px">The ballots</p>
+          <ul class="ballots" id="ballots"></ul>
+        </div>
+      </div>
+      <div class="scroll"><table class="ev" id="evidence"></table></div>
+    </div>
+    <dl class="verdict">
+      <dt>Shows well</dt><dd>That the method, and not the voters, can decide the result. It works directly on real ballot data.</dd>
+      <dt>Hides</dt><dd>It is one hand-picked electorate and says nothing about how often this happens.</dd>
+    </dl>
+  </section>
+
+  <section aria-labelledby="h-mx">
+    <h2 id="h-mx">Failure rates</h2>
+    <p class="deck">These precomputed rates summarize 20,000 simulated elections per configuration, each with four candidates and 501 voters. Darker cells are more frequent failures.</p>
+    <div class="ctl">
+      <div class="grp"><span class="lab">Electorate</span><div class="seg" id="c-mx"></div></div>
+    </div>
+    <div class="stage"><div class="scroll"><table class="mx" id="matrix"></table></div></div>
+    <p class="small" style="margin-top:8px">Instant runoff's figure for "more support costs the win" is a lower bound from a search; the other methods cannot fail that test. Fixed-radius approval ballots do not change when a candidate drops out, so that cell is zero by construction.</p>
+    <dl class="verdict">
+      <dt>Shows well</dt><dd>The headline numbers, and a fair comparison across several criteria at once.</dd>
+      <dt>Hides</dt><dd>Every number depends on the simulated electorate. Switch the shape and watch plurality and instant runoff roughly double or triple.</dd>
+    </dl>
+  </section>
+</main>
+
+<script>
+// VL: a small election engine shared by the page and the node search scripts.
+var VL = (function () {
+  var VL = {};
+
+  // ---------- electorate ----------
+  // Deterministic Gaussian cloud on a polar grid: equal-probability rings times
+  // equally spaced angles. The symmetry keeps near-ties from turning into speckle.
+  // shape: {camps: 1|2, sigma, sep, w}; n is rounded to rings * 20.
+  VL.makeElectorate = function (n, shape) {
+    var A = 20, K = Math.max(2, Math.round(n / A)), ox = [], oy = [];
+    function cloud(rings, shift) {
+      for (var k = 0; k < rings; k++) {
+        var r = shape.sigma * Math.sqrt(-2 * Math.log(1 - (k + 0.5) / rings)), off = (k * 0.6180339887) % 1;
+        for (var j = 0; j < A; j++) {
+          var th = 2 * Math.PI * (j + off) / A;
+          ox.push(shift + r * Math.cos(th)); oy.push(r * Math.sin(th));
+        }
+      }
+    }
+    if (shape.camps === 2) {
+      var k1 = Math.round(K * shape.w), w = k1 / K;
+      cloud(k1, -shape.sep * (1 - w)); cloud(K - k1, shape.sep * w);
+    } else cloud(K, 0);
+    return { n: ox.length, ox: Float64Array.from(ox), oy: Float64Array.from(oy) };
+  };
+
+  // ---------- three-candidate fast path ----------
+  // perm index: 0 ABC, 1 ACB, 2 BAC, 3 BCA, 4 CAB, 5 CBA
+  var PERMS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+  VL.PERMS = PERMS;
+  function permIndex(a, b) { // first a, second b
+    return a === 0 ? (b === 1 ? 0 : 1) : a === 1 ? (b === 0 ? 2 : 3) : (b === 0 ? 4 : 5);
+  }
+  VL.permIndex = permIndex;
+
+  // Tally honest ballots for an electorate centered at (cx, cy).
+  VL.APPROVE_R = 0.3;
+  VL.tally3 = function (el, c, cx, cy) {
+    var R = el.approveR === undefined ? VL.APPROVE_R : el.approveR; // 0 = approve anyone nearer than the midpoint of your best and worst
+    var n = el.n, perm = [0, 0, 0, 0, 0, 0], ap = [0, 0, 0], sc = [0, 0, 0], du = [0, 0, 0];
+    var sp = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    var d = [0, 0, 0], s = [0, 0, 0];
+    for (var i = 0; i < n; i++) {
+      var vx = cx + el.ox[i], vy = cy + el.oy[i];
+      for (var k = 0; k < 3; k++) {
+        var dx = vx - c[k].x, dy = vy - c[k].y;
+        d[k] = Math.sqrt(dx * dx + dy * dy); du[k] += d[k];
+      }
+      var a = d[0] <= d[1] ? (d[0] <= d[2] ? 0 : 2) : (d[1] <= d[2] ? 1 : 2);
+      var z = d[0] > d[1] ? (d[0] > d[2] ? 0 : 2) : (d[1] > d[2] ? 1 : 2);
+      if (z === a) z = (a + 2) % 3;
+      var m = 3 - a - z;
+      perm[permIndex(a, m)]++;
+      var span = d[z] - d[a];
+      for (k = 0; k < 3; k++) {
+        if (R > 0) {
+          // fixed radius, with the cutoff varying a little across voters (R +/- 0.04)
+          ap[k] += d[k] <= R - 0.04 ? 1 : d[k] >= R + 0.04 ? 0 : (R + 0.04 - d[k]) / 0.08;
+        } else if (2 * d[k] <= d[a] + d[z]) ap[k]++;
+        s[k] = span > 0 ? Math.round(5 * (d[z] - d[k]) / span) : 5;
+        sc[k] += s[k];
+      }
+      for (k = 0; k < 3; k++) for (var j = 0; j < 3; j++) if (s[k] > s[j]) sp[k][j]++;
+    }
+    return { n: n, perm: perm, ap: ap, sc: sc, sp: sp, du: du };
+  };
+
+  function argmax(a) { var b = 0; for (var i = 1; i < a.length; i++) if (a[i] > a[b]) b = i; return b; }
+  function argmin(a) { var b = 0; for (var i = 1; i < a.length; i++) if (a[i] < a[b]) b = i; return b; }
+
+  // Everything derivable from the six ranking counts.
+  VL.ranked3 = function (perm) {
+    var n = perm[0] + perm[1] + perm[2] + perm[3] + perm[4] + perm[5];
+    var f = [perm[0] + perm[1], perm[2] + perm[3], perm[4] + perm[5]];
+    var H = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (var p = 0; p < 6; p++) {
+      var r = PERMS[p];
+      H[r[0]][r[1]] += perm[p]; H[r[0]][r[2]] += perm[p]; H[r[1]][r[2]] += perm[p];
+    }
+    var plurality = argmax(f);
+    // IRV
+    var E = argmin(f), rest = [0, 1, 2].filter(function (x) { return x !== E; });
+    var irv = H[rest[0]][rest[1]] >= H[rest[1]][rest[0]] ? rest[0] : rest[1];
+    var O = irv === rest[0] ? rest[1] : rest[0];
+    if (f[plurality] > n / 2) { irv = plurality; }
+    // Borda
+    var borda = [0, 0, 0];
+    for (p = 0; p < 6; p++) { borda[PERMS[p][0]] += 2 * perm[p]; borda[PERMS[p][1]] += perm[p]; }
+    // Condorcet winner / loser
+    var cw = -1, cl = -1;
+    for (var a = 0; a < 3; a++) {
+      var b = (a + 1) % 3, c = (a + 2) % 3;
+      if (H[a][b] > H[b][a] && H[a][c] > H[c][a]) cw = a;
+      if (H[a][b] < H[b][a] && H[a][c] < H[c][a]) cl = a;
+    }
+    // minimax (margins)
+    var worst = [0, 0, 0];
+    for (a = 0; a < 3; a++) {
+      worst[a] = Math.max(H[(a + 1) % 3][a] - H[a][(a + 1) % 3], H[(a + 2) % 3][a] - H[a][(a + 2) % 3]);
+    }
+    var minimax = cw >= 0 ? cw : argmin(worst);
+    // IRV monotonicity, exact for three candidates
+    var monoUp = false, monoDown = false;
+    if (!(f[plurality] > n / 2)) {
+      var W = irv;
+      // up: O-first ballots move to W-first until O drops below E; then E must beat W
+      var need = f[O] - f[E];
+      var a1 = perm[permIndex(O, W)], a2 = perm[permIndex(O, E)];
+      if (need < a1) { monoUp = H[E][W] > n / 2; }
+      else if (need - a1 < a2) { monoUp = H[E][W] - (need - a1) > n / 2; }
+      // down: O>E>W ballots drop O below E until W is last; then O must beat E
+      var t = f[W] - f[E];
+      if (t < perm[permIndex(O, E)] && t < f[O] - f[W] && H[O][E] - t > n / 2) monoDown = true;
+    }
+    return {
+      n: n, first: f, H: H, plurality: plurality, irv: irv, irvOut: E, irvFinal: O,
+      borda: argmax(borda), bordaPts: borda, cw: cw, cl: cl, minimax: minimax,
+      monoUp: monoUp, monoDown: monoDown
+    };
+  };
+
+  VL.METHODS = ['plurality', 'irv', 'borda', 'approval', 'star', 'minimax'];
+  VL.METHOD_NAMES = {
+    plurality: 'Plurality', irv: 'Instant runoff', borda: 'Borda', approval: 'Approval',
+    star: 'STAR', minimax: 'Condorcet (minimax)', runoff: 'Top-two runoff'
+  };
+
+  // Full result at one point: winner under each method, plus reference facts.
+  VL.elect3 = function (el, c, cx, cy) {
+    var t = VL.tally3(el, c, cx, cy), r = VL.ranked3(t.perm);
+    // approve everyone within radius R; exact ties go to the closer candidate
+    var approval = 0;
+    for (var q = 1; q < 3; q++) if (t.ap[q] > t.ap[approval] || (t.ap[q] === t.ap[approval] && t.du[q] < t.du[approval])) approval = q;
+    // STAR: top two by score, then the one preferred on more ballots
+    var o = [0, 1, 2].sort(function (x, y) { return t.sc[y] - t.sc[x]; });
+    var star = t.sp[o[0]][o[1]] >= t.sp[o[1]][o[0]] ? o[0] : o[1];
+    var best = argmin(t.du);
+    var w = { plurality: r.plurality, irv: r.irv, borda: r.borda, approval: approval, star: star, minimax: r.minimax };
+    var regret = {};
+    for (var m in w) regret[m] = (t.du[w[m]] - t.du[best]) / t.n;
+    return { t: t, r: r, w: w, best: best, regret: regret };
+  };
+
+  // ---------- generic ranked ballots (any number of candidates) ----------
+  // ballots: [{n: count, r: [candidate indices best to worst]}]
+  VL.firsts = function (ballots, k, alive) {
+    var f = new Array(k).fill(0);
+    ballots.forEach(function (b) {
+      for (var i = 0; i < b.r.length; i++) if (!alive || alive[b.r[i]]) { f[b.r[i]] += b.n; break; }
+    });
+    return f;
+  };
+  VL.pairwise = function (ballots, k) {
+    var H = []; for (var i = 0; i < k; i++) H.push(new Array(k).fill(0));
+    ballots.forEach(function (b) {
+      for (var i = 0; i < b.r.length; i++) for (var j = i + 1; j < b.r.length; j++) H[b.r[i]][b.r[j]] += b.n;
+    });
+    return H;
+  };
+  VL.irvRounds = function (ballots, k) {
+    var alive = new Array(k).fill(true), rounds = [], total = 0, left = k;
+    ballots.forEach(function (b) { total += b.n; });
+    while (true) {
+      var f = VL.firsts(ballots, k, alive);
+      rounds.push({ f: f.slice(), alive: alive.slice() });
+      var best = -1, worst = -1;
+      for (var i = 0; i < k; i++) if (alive[i]) {
+        if (best < 0 || f[i] > f[best]) best = i;
+        if (worst < 0 || f[i] < f[worst]) worst = i;
+      }
+      if (f[best] > total / 2 || left <= 2) return { winner: best, rounds: rounds };
+      alive[worst] = false; left--;
+      rounds[rounds.length - 1].out = worst;
+    }
+  };
+  VL.bordaPts = function (ballots, k) {
+    var p = new Array(k).fill(0);
+    ballots.forEach(function (b) { for (var i = 0; i < b.r.length; i++) p[b.r[i]] += b.n * (k - 1 - i); });
+    return p;
+  };
+  VL.argmax = argmax; VL.argmin = argmin;
+
+  if (typeof module !== 'undefined') module.exports = VL;
+  return VL;
+})();
+
+</script>
+<script>
+var MC = {"one":{"fixed":{"model":"one","k":4,"trials":20000,"nv":501,"cwExists":99.9,"rows":{"plurality":{"cond":26.9,"spoil":29.6,"mono":0,"maj":0,"closer":27.1,"regret":0.0318},"irv":{"cond":9.2,"spoil":10.1,"mono":5.8,"maj":0,"closer":11,"regret":0.0063},"borda":{"cond":9.8,"spoil":14,"mono":0,"maj":2.3,"closer":9.8,"regret":0.0056},"approval":{"cond":8.4,"spoil":0,"mono":0,"maj":0.3,"closer":8,"regret":0.0024},"star":{"cond":3.7,"spoil":4,"mono":0,"maj":0.4,"closer":4.1,"regret":0.0008},"minimax":{"cond":0,"spoil":0.1,"mono":0,"maj":0,"closer":2.4,"regret":0.0003}}},"rel":{"model":"one","k":4,"trials":20000,"nv":501,"cwExists":99.9,"rows":{"plurality":{"cond":26.9,"spoil":29.6,"mono":0,"maj":0,"closer":27.1,"regret":0.0318},"irv":{"cond":9.2,"spoil":10.1,"mono":5.8,"maj":0,"closer":11,"regret":0.0063},"borda":{"cond":9.8,"spoil":14,"mono":0,"maj":2.3,"closer":9.8,"regret":0.0056},"approval":{"cond":18.2,"spoil":25.7,"mono":0,"maj":5.3,"closer":18.1,"regret":0.0155},"star":{"cond":3.7,"spoil":4,"mono":0,"maj":0.4,"closer":4.1,"regret":0.0008},"minimax":{"cond":0,"spoil":0.1,"mono":0,"maj":0,"closer":2.4,"regret":0.0003}}}},"two":{"fixed":{"model":"two","k":4,"trials":20000,"nv":501,"cwExists":99.8,"rows":{"plurality":{"cond":55.9,"spoil":45.5,"mono":0,"maj":0,"closer":56.5,"regret":0.1721},"irv":{"cond":31.9,"spoil":26.7,"mono":9.2,"maj":0,"closer":33.7,"regret":0.0491},"borda":{"cond":21.8,"spoil":32.2,"mono":0,"maj":10.7,"closer":21.3,"regret":0.0285},"approval":{"cond":64.5,"spoil":0,"mono":0,"maj":12.8,"closer":60.1,"regret":0.1302},"star":{"cond":5.9,"spoil":6.4,"mono":0,"maj":2.2,"closer":11.1,"regret":0.0064},"minimax":{"cond":0,"spoil":0.2,"mono":0,"maj":0,"closer":10.8,"regret":0.006}}},"rel":{"model":"two","k":4,"trials":20000,"nv":501,"cwExists":99.8,"rows":{"plurality":{"cond":55.9,"spoil":45.5,"mono":0,"maj":0,"closer":56.5,"regret":0.1721},"irv":{"cond":31.9,"spoil":26.7,"mono":9.2,"maj":0,"closer":33.7,"regret":0.0491},"borda":{"cond":21.8,"spoil":32.2,"mono":0,"maj":10.7,"closer":21.3,"regret":0.0285},"approval":{"cond":18.5,"spoil":27.8,"mono":0,"maj":8.4,"closer":19.4,"regret":0.0173},"star":{"cond":5.9,"spoil":6.4,"mono":0,"maj":2.2,"closer":11.1,"regret":0.0064},"minimax":{"cond":0,"spoil":0.2,"mono":0,"maj":0,"closer":10.8,"regret":0.006}}}}};
+</script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var root = $('vl'), LET = ['A', 'B', 'C', 'D', 'E'];
+  var M = VL.METHODS, MN = VL.METHOD_NAMES, NV = 400;
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function pct(x) { return Math.round(100 * x) + '%'; }
+  function chip(k) { return '<span class="chip"><i class="sw k' + k + '"></i>' + LET[k] + '</span>'; }
+
+  // ---------- theme: read the live surface, pick the palette steps to match ----------
+  var PAL = {
+    light: { cand: ['#2a78d6', '#eb6834', '#1baf7a'], seqMid: '#3987e5', seqMax: '#0d366b' },
+    dark: { cand: ['#3987e5', '#d95926', '#199e70'], seqMid: '#256abf', seqMax: '#b7d3f6' }
+  };
+  var T = { key: '' };
+  var cv1 = document.createElement('canvas'); cv1.width = cv1.height = 1;
+  var cx1 = cv1.getContext('2d', { willReadFrequently: true });
+  function rgba(str) { cx1.clearRect(0, 0, 1, 1); cx1.fillStyle = '#000'; cx1.fillStyle = str; cx1.fillRect(0, 0, 1, 1); var d = cx1.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; }
+  function hex(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+  function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+  function css(c) { return 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')'; }
+  function rel(c) { var f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); }
+  function lum(c) { return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255; }
+  function readTheme() {
+    var cs = getComputedStyle($('themeprobe')), bs = getComputedStyle(document.body);
+    var key = cs.backgroundColor + '|' + cs.color + '|' + cs.borderTopColor + '|' + bs.backgroundColor;
+    if (key === T.key) return false;
+    T.key = key;
+    var page = rgba(bs.backgroundColor), dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var base = page[3] > 0.5 ? page : (dark ? [13, 13, 13, 1] : [255, 255, 255, 1]);
+    var card = rgba(cs.backgroundColor);
+    T.surface = mix(base, card, card[3]);
+    T.fg = rgba(cs.color); T.border = rgba(cs.borderTopColor);
+    T.mode = lum(T.surface) < 0.4 ? 'dark' : 'light';
+    root.classList.toggle('vl-dark', T.mode === 'dark');
+    var p = PAL[T.mode];
+    T.cand = p.cand.map(hex);
+    T.pale = T.cand.map(function (c) { return mix(T.surface, c, 0.28); });
+    T.mid = T.cand.map(function (c) { return mix(T.surface, c, 0.62); });
+    T.seqMid = hex(p.seqMid); T.seqMax = hex(p.seqMax);
+    return true;
+  }
+  function seq(t) { t = clamp(t, 0, 1); return t < 0.5 ? mix(T.surface, T.seqMid, t / 0.5) : mix(T.seqMid, T.seqMax, (t - 0.5) / 0.5); }
+
+  function seg(id, items, get, set) {
+    var host = $(id);
+    function sync() { [].forEach.call(host.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === String(get()))); }); }
+    items.forEach(function (it) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = it[1]; b.dataset.v = it[0];
+      b.addEventListener('click', function () { set(it[0]); sync(); });
+      host.appendChild(b);
+    });
+    sync(); return sync;
+  }
+  function results(names, winners, cw, badFn, tagText) {
+    return '<div class="results">' + names.map(function (m) {
+      var bad = badFn ? badFn(m) : (cw >= 0 && winners[m] !== cw);
+      return '<span class="res' + (bad ? ' fail' : '') + '"><span class="rn">' + MN[m] + '</span>' + chip(winners[m]) +
+        (bad ? '<span class="tag"><i>&#10005;</i>' + (tagText || 'misses') + '</span>' : '') + '</span>';
+    }).join('') + '</div>';
+  }
+  function h2h(H, n) {
+    return [[0, 1], [0, 2], [1, 2]].map(function (p) {
+      var a = p[0], b = p[1]; if (H[b][a] > H[a][b]) { a = p[1]; b = p[0]; }
+      var hi = Math.round(100 * H[a][b] / n);
+      return '<span>' + LET[a] + ' beats ' + LET[b] + ' <b>' + hi + '–' + (100 - hi) + '</b></span>';
+    }).join('');
+  }
+  function badge(c, x, y, k, r) {
+    c.beginPath(); c.arc(x, y, r + 2, 0, 6.2832); c.fillStyle = css(T.surface); c.fill();
+    c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fillStyle = css(T.cand[k]); c.fill();
+    c.fillStyle = '#fff'; c.font = '700 ' + Math.round(r * 1.25) + 'px system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(LET[k], x, y + 0.5);
+  }
+  function cross(c, x, y) {
+    function plus() { c.beginPath(); c.moveTo(x - 7, y); c.lineTo(x + 7, y); c.moveTo(x, y - 7); c.lineTo(x, y + 7); c.stroke(); }
+    c.lineCap = 'round'; c.lineWidth = 4; c.strokeStyle = css(T.surface); plus();
+    c.lineWidth = 1.5; c.strokeStyle = css(T.fg); plus();
+  }
+  function fit(cv) {
+    var w = cv.clientWidth, h = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+    if (!w || !h) return null;
+    var W = Math.round(w * dpr), H = Math.round(h * dpr);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    return { w: w, h: h, dpr: dpr, c: cv.getContext('2d') };
+  }
+
+  // ================= failure maps + regret maps (shared layout) =================
+  var PRESETS = {
+    squeeze: { label: 'Center squeeze', c: [[.26, .34], [.42, .5], [.68, .72]], camps: 1, sigma: .4, probe: [.5, .56],
+      note: 'B sits between A and C. Plurality never elects B, instant runoff rarely does, and Borda errs the other way by handing B ground that belongs to A and C.' },
+    clones: { label: 'Clones', c: [[.32, .4], [.28, .6], [.72, .5]], camps: 1, sigma: .45, probe: [.49, .51],
+      note: 'A and B are near-twins. Plurality splits their vote and gives C extra ground. Borda does the reverse and rewards the pair.' },
+    camps: { label: 'Two camps', c: [[.25, .5], [.5, .55], [.75, .5]], camps: 2, sigma: .12, probe: [.49, .46],
+      note: 'The electorate is two tight camps holding 55% and 45% of voters. Compromise candidate B is where most methods come apart.' },
+    even: { label: 'Even triangle', c: [[.3, .34], [.7, .34], [.5, .7]], camps: 1, sigma: .3, probe: [.5, .45],
+      note: 'A control case. With well-separated candidates, every method draws nearly the same map.' }
+  };
+  var S = { c: [], camps: 1, sigma: .4, approveR: .3, lens: 'cond', probe: { x: .5, y: .5 }, preset: 'squeeze' };
+  var el = null, grid = null, grids = [], drag = -1, raf = 0, need = -1, settle = 0;
+
+  function electorate(n) { el = VL.makeElectorate(n || NV, { camps: S.camps, sigma: S.sigma, sep: .5, w: .55 }); el.approveR = S.approveR; }
+  function computeGrid(G) {
+    var n = G * G, W = {}, R = {}, CW = new Int8Array(n), MONO = new Uint8Array(n), fail = {}, reg = {}, mono = 0, maxR = 0;
+    M.forEach(function (m) { W[m] = new Uint8Array(n); R[m] = new Float32Array(n); fail[m] = 0; reg[m] = 0; });
+    for (var j = 0; j < G; j++) for (var i = 0; i < G; i++) {
+      var e = VL.elect3(el, S.c, (i + .5) / G, (j + .5) / G), q = j * G + i;
+      CW[q] = e.r.cw; if (e.r.monoUp || e.r.monoDown) { MONO[q] = 1; mono++; }
+      for (var k = 0; k < M.length; k++) {
+        var m = M[k]; W[m][q] = e.w[m]; R[m][q] = e.regret[m]; reg[m] += e.regret[m];
+        if (e.r.cw >= 0 && e.w[m] !== e.r.cw) fail[m]++;
+        if (e.regret[m] > maxR) maxR = e.regret[m];
+      }
+    }
+    grid = { G: G, n: n, W: W, R: R, CW: CW, MONO: MONO, fail: fail, reg: reg, mono: mono, maxR: maxR };
+  }
+  function share(x) { var v = 100 * x; return v === 0 ? '0' : v < 0.05 ? '&lt;0.1' : v.toFixed(1); }
+
+  function MapGrid(hostId, kind) {
+    var self = this; this.kind = kind; this.panels = [];
+    M.forEach(function (m) {
+      var fig = document.createElement('figure'); fig.className = 'panel';
+      fig.innerHTML = '<figcaption><span class="pn">' + MN[m] + '</span><span class="pv"></span></figcaption>' +
+        '<canvas role="img" aria-label="' + MN[m] + (kind === 'fail' ? ' winner map' : ' regret map') + '"></canvas>';
+      $(hostId).appendChild(fig);
+      var p = { m: m, cv: fig.querySelector('canvas'), pv: fig.querySelector('.pv'), off: document.createElement('canvas') };
+      bindMap(p.cv); self.panels.push(p);
+    });
+    grids.push(this);
+  }
+  MapGrid.prototype.paint = function () {
+    var g = grid, kind = this.kind;
+    this.panels.forEach(function (p) {
+      p.off.width = p.off.height = g.G;
+      var c = p.off.getContext('2d'), img = c.createImageData(g.G, g.G), d = img.data, W = g.W[p.m], R = g.R[p.m];
+      for (var q = 0; q < g.n; q++) {
+        var col;
+        if (kind === 'regret') col = seq(g.maxR > 0 ? R[q] / g.maxR : 0);
+        else {
+          var w = W[q], bad = S.lens === 'cond' ? (g.CW[q] >= 0 && w !== g.CW[q]) : (S.lens === 'mono' && p.m === 'irv' && g.MONO[q] === 1);
+          col = S.lens === 'none' ? T.mid[w] : bad ? T.cand[w] : T.pale[w];
+        }
+        d[4 * q] = col[0]; d[4 * q + 1] = col[1]; d[4 * q + 2] = col[2]; d[4 * q + 3] = 255;
+      }
+      c.putImageData(img, 0, 0);
+      if (kind === 'regret') p.pv.innerHTML = 'avg <b>' + (100 * g.reg[p.m] / g.n).toFixed(2) + '</b>';
+      else if (S.lens === 'cond') p.pv.innerHTML = '<b>' + share(g.fail[p.m] / g.n) + '%</b> of map fails';
+      else if (S.lens === 'mono') p.pv.innerHTML = p.m === 'irv' ? '<b>' + share(g.mono / g.n) + '%</b> of map' : 'cannot happen';
+      else p.pv.innerHTML = '';
+    });
+  };
+  MapGrid.prototype.draw = function () {
+    this.panels.forEach(function (p) {
+      var f = fit(p.cv); if (!f) return; var c = f.c;
+      c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false;
+      c.drawImage(p.off, 0, 0, p.cv.width, p.cv.height);
+      c.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
+      cross(c, S.probe.x * f.w, S.probe.y * f.h);
+      S.c.forEach(function (cd, k) { badge(c, cd.x * f.w, cd.y * f.h, k, 9); });
+    });
+  };
+  function bindMap(cv) {
+    function pos(ev) { var r = cv.getBoundingClientRect(); return { x: (ev.clientX - r.left) / r.width, y: (ev.clientY - r.top) / r.height, w: r.width }; }
+    function hit(p) { var best = -1, bd = 16 / p.w; S.c.forEach(function (c, k) { var d = Math.hypot(c.x - p.x, c.y - p.y); if (d < bd) { bd = d; best = k; } }); return best; }
+    cv.addEventListener('pointerdown', function (ev) {
+      var p = pos(ev), k = hit(p);
+      if (k >= 0) { drag = k; try { cv.setPointerCapture(ev.pointerId); } catch (e) {} ev.preventDefault(); }
+      else { S.probe = { x: clamp(p.x, 0, 1), y: clamp(p.y, 0, 1) }; request(0); }
+    });
+    cv.addEventListener('pointermove', function (ev) {
+      var p = pos(ev);
+      if (drag >= 0) {
+        S.c[drag].x = clamp(p.x, .04, .96); S.c[drag].y = clamp(p.y, .04, .96);
+        if (S.preset) { S.preset = null; syncPreset(); $('mapnote').textContent = 'Custom layout.'; }
+        request(1);
+      } else {
+        cv.style.cursor = hit(p) >= 0 ? 'grab' : 'crosshair';
+        if (ev.pointerType === 'mouse') { S.probe = { x: clamp(p.x, 0, 1), y: clamp(p.y, 0, 1) }; request(0); }
+      }
+    });
+    function end() { if (drag >= 0) { drag = -1; request(2); } }
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  }
+  function request(level) { if (level > need) need = level; if (!raf) raf = requestAnimationFrame(flush); }
+  function flush() {
+    raf = 0; var lv = need; need = -1;
+    if (lv >= 1) {
+      electorate(lv === 2 ? 1000 : 400); computeGrid(lv === 2 ? 80 : 40);
+      grids.forEach(function (g) { g.paint(); }); legend();
+    }
+    grids.forEach(function (g) { g.draw(); }); inspect();
+    if (lv === 1) { clearTimeout(settle); settle = setTimeout(function () { if (drag < 0) request(2); }, 220); }
+  }
+  function legend() {
+    $('rampbar').style.background = 'linear-gradient(to right,' + css(seq(0)) + ',' + css(seq(.5)) + ',' + css(seq(1)) + ')';
+    $('rampmax').textContent = (100 * grid.maxR).toFixed(1);
+  }
+  function inspect() {
+    var e = VL.elect3(el, S.c, S.probe.x, S.probe.y), n = e.r.n, cw = e.r.cw;
+    var h = '<div class="facts"><span>First choices ' + [0, 1, 2].map(function (k) { return chip(k) + '<b>' + pct(e.r.first[k] / n) + '</b>'; }).join(' ') + '</span>' +
+      h2h(e.r.H, n) +
+      '<span>' + (cw >= 0 ? chip(cw) + ' beats both rivals' : 'No one beats both rivals') + '</span></div>';
+    h += results(M, e.w, cw);
+    if (e.r.monoUp) h += '<div class="facts"><span>Under instant runoff, ' + LET[e.w.irv] + ' wins here but would lose if enough ' + LET[e.r.irvFinal] + ' voters moved ' + LET[e.w.irv] + ' to first place.</span></div>';
+    $('insp').innerHTML = h;
+  }
+  function applyPreset(id) {
+    var p = PRESETS[id]; S.preset = id;
+    S.c = p.c.map(function (q) { return { x: q[0], y: q[1] }; });
+    S.camps = p.camps; S.sigma = p.sigma; S.probe = { x: p.probe[0], y: p.probe[1] };
+    $('c-sigma').value = p.sigma; $('o-sigma').textContent = p.sigma.toFixed(2);
+    $('mapnote').textContent = p.note; request(2);
+  }
+  var syncPreset = seg('c-preset', Object.keys(PRESETS).map(function (k) { return [k, PRESETS[k].label]; }), function () { return S.preset; }, applyPreset);
+  seg('c-lens', [['cond', 'Head-to-head winner loses'], ['mono', 'More support backfires'], ['none', 'Nothing']], function () { return S.lens; },
+    function (v) { S.lens = v; grids.forEach(function (g) { g.paint(); }); request(0); });
+  seg('c-appr', [['0.3', 'Fixed radius'], ['0', 'Relative']], function () { return String(S.approveR); }, function (v) { S.approveR = +v; request(2); });
+  $('c-sigma').addEventListener('input', function () { S.sigma = +this.value; $('o-sigma').textContent = S.sigma.toFixed(2); request(1); });
+
+  // ================= strips =================
+  function runs(arr) {
+    var out = [], s = 0;
+    for (var i = 1; i <= arr.length; i++) if (i === arr.length || arr[i].w !== arr[s].w || arr[i].bad !== arr[s].bad) { out.push({ s: s, e: i, w: arr[s].w, bad: arr[s].bad }); s = i; }
+    return out;
+  }
+  function stripSVG(arr, thin) {
+    var n = arr.length;
+    return '<svg viewBox="0 0 ' + n + ' 10" preserveAspectRatio="none"' + (thin ? ' class="thin"' : '') + ' aria-hidden="true">' + runs(arr).map(function (r) {
+      if (r.w < 0) return '';
+      return '<rect x="' + r.s + '" y="0" width="' + Math.max(0.5, r.e - r.s - (r.e < n ? 1 : 0)) + '" height="10" class="f' + r.w + (r.bad || thin ? '' : ' pale') + '"/>';
+    }).join('') + '</svg>';
+  }
+  // cfg: {host, insp, rows:[{key,label,ref}], compute() -> {rows, vals}, axis: html, readout(frac) -> html, probe}
+  function Strips(cfg) {
+    var host = $(cfg.host), self = this; this.cfg = cfg;
+    this.render = function () {
+      var d = cfg.compute(), h = '';
+      cfg.rows.forEach(function (r) {
+        h += '<div class="sl' + (r.ref ? ' ref' : '') + '">' + r.label + '</div>' + stripSVG(d.rows[r.key], r.ref) + '<div class="sv">' + (d.vals[r.key] || '') + '</div>';
+      });
+      h += '<div></div><div class="axis">' + cfg.axis() + '</div><div></div><div></div><div class="cap">' + cfg.caption + '</div><div></div><div class="guide"></div>';
+      host.innerHTML = h; self.place();
+    };
+    this.place = function () {
+      var svg = host.querySelector('svg'), g = host.querySelector('.guide'); if (!svg || !g) return;
+      var a = svg.getBoundingClientRect(), b = host.getBoundingClientRect(), last = host.querySelectorAll('svg');
+      var bottom = last[last.length - 1].getBoundingClientRect().bottom;
+      g.style.left = (a.left - b.left + cfg.probe * a.width) + 'px'; g.style.height = (bottom - b.top) + 'px';
+      $(cfg.insp).innerHTML = cfg.readout(cfg.probe);
+    };
+    function move(ev) {
+      var svg = host.querySelector('svg'); if (!svg) return;
+      var a = svg.getBoundingClientRect(), f = (ev.clientX - a.left) / a.width;
+      if (f < 0 || f > 1) return; cfg.probe = f; self.place();
+    }
+    host.addEventListener('pointermove', function (ev) { if (ev.pointerType === 'mouse') move(ev); });
+    host.addEventListener('pointerdown', move);
+  }
+
+  // --- sweep the electorate along a line
+  var ST = { sigma: .3, c: [{ x: .30, y: .5 }, { x: .47, y: .5 }, { x: .70, y: .5 }], x0: .1, x1: .9, n: 320, el: null };
+  var strips1 = new Strips({
+    host: 'strips1', insp: 'insp-s1', probe: 0.45,
+    rows: [{ key: 'ref', label: 'Beats both rivals head-to-head', ref: true }].concat(M.map(function (m) { return { key: m, label: MN[m] }; })),
+    compute: function () {
+      ST.el = VL.makeElectorate(NV, { camps: 1, sigma: ST.sigma }); ST.el.approveR = .3;
+      var rows = { ref: [] }, fails = {}, vals = {};
+      M.forEach(function (m) { rows[m] = []; fails[m] = 0; });
+      for (var i = 0; i < ST.n; i++) {
+        var e = VL.elect3(ST.el, ST.c, ST.x0 + (i + .5) / ST.n * (ST.x1 - ST.x0), .5);
+        rows.ref.push({ w: e.r.cw, bad: false });
+        M.forEach(function (m) { var bad = e.r.cw >= 0 && e.w[m] !== e.r.cw; rows[m].push({ w: e.w[m], bad: bad }); if (bad) fails[m]++; });
+      }
+      M.forEach(function (m) { vals[m] = '<b>' + Math.round(100 * fails[m] / ST.n) + '%</b> fails'; });
+      return { rows: rows, vals: vals };
+    },
+    axis: function () {
+      return ST.c.map(function (c, k) { return '<span class="tick" style="left:' + (100 * (c.x - ST.x0) / (ST.x1 - ST.x0)) + '%">' + chip(k) + '</span>'; }).join('');
+    },
+    caption: 'Where the electorate is centered, with the three candidates marked',
+    readout: function (f) {
+      var e = VL.elect3(ST.el, ST.c, ST.x0 + f * (ST.x1 - ST.x0), .5), n = e.r.n;
+      return '<div class="facts"><span>At the marker, first choices ' + [0, 1, 2].map(function (k) { return chip(k) + '<b>' + pct(e.r.first[k] / n) + '</b>'; }).join(' ') + '</span>' +
+        '<span>' + (e.r.cw >= 0 ? chip(e.r.cw) + ' beats both rivals' : 'No one beats both rivals') + '</span></div>' + results(M, e.w, e.r.cw);
+    }
+  });
+  $('c-ssig').addEventListener('input', function () { ST.sigma = +this.value; $('o-ssig').textContent = ST.sigma.toFixed(2); strips1.render(); });
+
+  // --- one electorate, voters switching to A
+  var PM = ['plurality', 'irv', 'borda', 'minimax'], PATH = { n: 320, max: 20 };
+  function pathAt(x) { var r = VL.ranked3([36 + x, 0, 0, 33.5 - x, 30.5, 0]); return { plurality: r.plurality, irv: r.irv, borda: r.borda, minimax: r.minimax }; }
+  var pathBad = {};
+  var strips2 = new Strips({
+    host: 'strips2', insp: 'insp-s2', probe: 0.4,
+    rows: PM.map(function (m) { return { key: m, label: MN[m] }; }),
+    compute: function () {
+      var rows = {}, seen = {}, bad = {}, vals = {};
+      PM.forEach(function (m) { rows[m] = []; seen[m] = false; bad[m] = 0; pathBad[m] = []; });
+      for (var i = 0; i < PATH.n; i++) {
+        var w = pathAt((i + .5) / PATH.n * PATH.max);
+        PM.forEach(function (m) { var b = seen[m] && w[m] !== 0; if (w[m] === 0) seen[m] = true; rows[m].push({ w: w[m], bad: b }); pathBad[m].push(b); if (b) bad[m]++; });
+      }
+      PM.forEach(function (m) { var pts = bad[m] / PATH.n * PATH.max; vals[m] = pts > 0 ? '<b>' + pts.toFixed(0) + ' pts</b> reversed' : 'consistent'; });
+      return { rows: rows, vals: vals };
+    },
+    axis: function () {
+      return [0, 5, 10, 15, 20].map(function (t) { return '<span class="tick" style="left:' + (100 * t / PATH.max) + '%">' + t + '%</span>'; }).join('');
+    },
+    caption: 'Share of all voters who have switched from B›C›A to A›B›C',
+    readout: function (f) {
+      var x = f * PATH.max, w = pathAt(x), i = Math.min(PATH.n - 1, Math.floor(f * PATH.n));
+      return '<div class="facts"><span>After <b>' + x.toFixed(1) + '%</b> switch, first choices ' + chip(0) + '<b>' + (36 + x).toFixed(1) + '%</b> ' + chip(1) + '<b>' + (33.5 - x).toFixed(1) + '%</b> ' + chip(2) + '<b>30.5%</b></span></div>' +
+        results(PM, w, -1, function (m) { return pathBad[m][i]; }, 'A gained, then lost');
+    }
+  });
+
+  // ================= ballot triangle =================
+  var TP = {
+    lcr: { label: 'Left, center, right', s: [1, .5, 0], note: 'A and C voters all rank B second, and B voters split evenly. B beats either rival head-to-head unless that rival holds a majority, so the whole inner triangle belongs to B. Plurality gives B a third of it and instant runoff cuts a notch out of the bottom.' },
+    rps: { label: 'Rock, paper, scissors', s: [.85, .85, .85], note: '85% of each camp ranks the next candidate second: A voters prefer B, B voters prefer C, C voters prefer A. Instant runoff\'s regions twist into a pinwheel, and switching the highlight shows where gaining support costs the win.' }
+  };
+  var TM = ['plurality', 'irv', 'borda', 'minimax'];
+  var TRI = { preset: 'lcr', lens: 'cond', probe: { a: .38, b: .27, c: .35 }, GW: 168, GH: 146, panels: [], mx: 16, mt: 14, mb: 16 };
+  function triPerm(a, b, c) { var s = TP[TRI.preset].s; return [a * s[0], a * (1 - s[0]), b * (1 - s[1]), b * s[1], c * s[2], c * (1 - s[2])]; }
+  function triWin(r) { return { plurality: r.plurality, irv: r.irv, borda: r.borda, minimax: r.minimax }; }
+  TM.forEach(function (m) {
+    var fig = document.createElement('figure'); fig.className = 'panel';
+    fig.innerHTML = '<figcaption><span class="pn">' + MN[m] + '</span><span class="pv"></span></figcaption><canvas class="tri" role="img" aria-label="' + MN[m] + ' ballot triangle"></canvas>';
+    $('tmaps').appendChild(fig);
+    var p = { m: m, cv: fig.querySelector('canvas'), pv: fig.querySelector('.pv'), off: document.createElement('canvas') };
+    TRI.panels.push(p);
+    function pick(ev) {
+      var r = p.cv.getBoundingClientRect(), u = (ev.clientX - r.left - TRI.mx) / (r.width - 2 * TRI.mx), v = (ev.clientY - r.top - TRI.mt) / (r.height - TRI.mt - TRI.mb);
+      var b = 1 - v, c = u - (0.5 - v / 2), a = v - c;
+      if (a < 0 || b < 0 || c < 0) return; TRI.probe = { a: a, b: b, c: c }; triDraw();
+    }
+    p.cv.addEventListener('pointermove', function (ev) { if (ev.pointerType === 'mouse') pick(ev); });
+    p.cv.addEventListener('pointerdown', pick);
+  });
+  function triPaint() {
+    var GW = TRI.GW, GH = TRI.GH, cnt = 0, fail = {}, imgs = {}, mono = 0;
+    TRI.panels.forEach(function (p) { p.off.width = GW; p.off.height = GH; imgs[p.m] = p.off.getContext('2d').createImageData(GW, GH); fail[p.m] = 0; });
+    for (var j = 0; j < GH; j++) for (var i = 0; i < GW; i++) {
+      var v = (j + .5) / GH, u = (i + .5) / GW, b = 1 - v, c = u - (0.5 - v / 2), a = v - c;
+      if (a < 0 || c < 0) continue;
+      cnt++; var r = VL.ranked3(triPerm(a, b, c)), w = triWin(r), q = 4 * (j * GW + i), mo = r.monoUp || r.monoDown; if (mo) mono++;
+      for (var k = 0; k < TM.length; k++) {
+        var m = TM[k], cf = r.cw >= 0 && w[m] !== r.cw; if (cf) fail[m]++;
+        var bad = TRI.lens === 'cond' ? cf : (m === 'irv' && mo), col = bad ? T.cand[w[m]] : T.pale[w[m]], d = imgs[m].data;
+        d[q] = col[0]; d[q + 1] = col[1]; d[q + 2] = col[2]; d[q + 3] = 255;
+      }
+    }
+    TRI.panels.forEach(function (p) {
+      p.off.getContext('2d').putImageData(imgs[p.m], 0, 0);
+      p.pv.innerHTML = TRI.lens === 'cond' ? '<b>' + share(fail[p.m] / cnt) + '%</b> fails' : p.m === 'irv' ? '<b>' + share(mono / cnt) + '%</b>' : 'cannot happen';
+    });
+  }
+  function triDraw() {
+    var pr = TRI.probe;
+    TRI.panels.forEach(function (p) {
+      var f = fit(p.cv); if (!f) return; var c = f.c, x0 = TRI.mx, y0 = TRI.mt, w = f.w - 2 * TRI.mx, h = f.h - TRI.mt - TRI.mb;
+      function pt(a, b, cc) { var v = 1 - b; return [x0 + (cc + 0.5 - v / 2) * w, y0 + v * h]; }
+      c.setTransform(f.dpr, 0, 0, f.dpr, 0, 0); c.clearRect(0, 0, f.w, f.h);
+      c.imageSmoothingEnabled = false; c.drawImage(p.off, x0, y0, w, h);
+      c.strokeStyle = css(mix(T.surface, T.fg, 0.45)); c.lineWidth = 1; c.beginPath();
+      [[[.5, .5, 0], [.5, 0, .5]], [[.5, .5, 0], [0, .5, .5]], [[.5, 0, .5], [0, .5, .5]]].forEach(function (l) { var s = pt.apply(null, l[0]), e = pt.apply(null, l[1]); c.moveTo(s[0], s[1]); c.lineTo(e[0], e[1]); });
+      c.stroke();
+      var P = pt(pr.a, pr.b, pr.c); cross(c, P[0], P[1]);
+      var A = pt(1, 0, 0), B = pt(0, 1, 0), C = pt(0, 0, 1);
+      badge(c, A[0] + 4, A[1] - 2, 0, 9); badge(c, B[0], B[1] + 4, 1, 9); badge(c, C[0] - 4, C[1] - 2, 2, 9);
+    });
+    var r = VL.ranked3(triPerm(pr.a, pr.b, pr.c)), w = triWin(r);
+    $('insp-t').innerHTML = '<div class="facts"><span>First choices ' + [pr.a, pr.b, pr.c].map(function (x, k) { return chip(k) + '<b>' + pct(x) + '</b>'; }).join(' ') + '</span>' +
+      h2h(r.H, r.n) + '<span>' + (r.cw >= 0 ? chip(r.cw) + ' beats both rivals' : 'No one beats both rivals') + '</span></div>' + results(TM, w, r.cw);
+  }
+  seg('c-tpre', Object.keys(TP).map(function (k) { return [k, TP[k].label]; }), function () { return TRI.preset; },
+    function (v) { TRI.preset = v; $('trinote').textContent = TP[v].note; triPaint(); triDraw(); });
+  seg('c-tlens', [['cond', 'Head-to-head winner loses'], ['mono', 'More support backfires']], function () { return TRI.lens; },
+    function (v) { TRI.lens = v; triPaint(); triDraw(); });
+  $('trinote').textContent = TP.lcr.note;
+
+  // ================= rank shuffle =================
+  (function () {
+    var src = [[18, 'ADECB'], [12, 'BEDCA'], [10, 'CBEDA'], [9, 'DCEBA'], [4, 'EBDCA'], [2, 'ECDBA']], k = 5;
+    var bal = src.map(function (b) { return { n: b[0], r: b[1].split('').map(function (c) { return LET.indexOf(c); }) }; });
+    var f = VL.firsts(bal, k), H = VL.pairwise(bal, k), irv = VL.irvRounds(bal, k), bp = VL.bordaPts(bal, k), ids = [0, 1, 2, 3, 4];
+    var byF = ids.slice().sort(function (a, b) { return f[b] - f[a]; });
+    var t2 = byF.slice(0, 2), ro = H[t2[0]][t2[1]] >= H[t2[1]][t2[0]] ? t2 : [t2[1], t2[0]];
+    var lastR = irv.rounds[irv.rounds.length - 1], fin = ids.filter(function (c) { return lastR.alive[c]; }).sort(function (a, b) { return lastR.f[b] - lastR.f[a]; });
+    var outs = irv.rounds.filter(function (r) { return r.out !== undefined; }).map(function (r) { return r.out; });
+    var wins = ids.map(function (a) { return ids.filter(function (b) { return a !== b && H[a][b] > H[b][a]; }).length; });
+    var cwi = ids.slice().sort(function (a, b) { return wins[b] - wins[a]; });
+    var cols = [
+      { name: 'Plurality', order: byF, why: 'Most first choices: ' + byF.map(function (c) { return LET[c] + ' ' + f[c]; }).join(', ') },
+      { name: 'Top-two runoff', order: ro.concat(byF.slice(2)), why: LET[t2[0]] + ' and ' + LET[t2[1]] + ' advance, then ' + LET[ro[0]] + ' wins ' + H[ro[0]][ro[1]] + '–' + H[ro[1]][ro[0]] },
+      { name: 'Instant runoff', order: fin.concat(outs.slice().reverse()), why: outs.map(function (c) { return LET[c]; }).join(', ') + ' are eliminated in turn, then ' + LET[fin[0]] + ' beats ' + LET[fin[1]] + ' ' + lastR.f[fin[0]] + '–' + lastR.f[fin[1]] },
+      { name: 'Borda', order: ids.slice().sort(function (a, b) { return bp[b] - bp[a]; }), why: 'Points: ' + ids.slice().sort(function (a, b) { return bp[b] - bp[a]; }).map(function (c) { return LET[c] + ' ' + bp[c]; }).join(', ') },
+      { name: 'Condorcet', order: cwi, why: LET[cwi[0]] + ' wins every head-to-head: ' + ids.filter(function (c) { return c !== cwi[0]; }).map(function (c) { return H[cwi[0]][c] + '–' + H[c][cwi[0]] + ' over ' + LET[c]; }).join(', ') }
+    ];
+    var X = function (i) { return 136 + i * 104; }, Y = function (r) { return 34 + r * 44; }, pl = ['Winner', '2nd', '3rd', '4th', '5th'];
+    var s = '<svg class="bump" viewBox="0 0 600 262" role="img" aria-label="Finishing place of five candidates under five voting methods"><rect class="band" x="8" y="13" width="584" height="42" rx="6"/>';
+    pl.forEach(function (t, r) { s += '<text class="' + (r ? 'ax' : 'axb') + '" x="76" y="' + (Y(r) + 4) + '" text-anchor="end">' + t + '</text>'; });
+    cols.forEach(function (c, i) { s += '<text class="ax" x="' + X(i) + '" y="250" text-anchor="middle">' + c.name + '</text>'; });
+    ids.forEach(function (c) { s += '<polyline class="ln st' + c + '" points="' + cols.map(function (col, i) { return X(i) + ',' + Y(col.order.indexOf(c)); }).join(' ') + '"/>'; });
+    cols.forEach(function (col, i) {
+      col.order.forEach(function (c, r) {
+        s += '<g><title>' + col.name + ': ' + LET[c] + ' finishes ' + (r ? pl[r] : '1st') + '</title><circle class="nd f' + c + '" cx="' + X(i) + '" cy="' + Y(r) + '" r="12"/>' +
+          '<text class="nt' + (c === 3 ? ' dk' : '') + '" x="' + X(i) + '" y="' + (Y(r) + 4.5) + '" text-anchor="middle">' + LET[c] + '</text></g>';
+      });
+    });
+    $('bump').innerHTML = s + '</svg>';
+    $('ballots').innerHTML = bal.map(function (b) {
+      return '<li><span class="cnt">' + b.n + ' voters</span><span class="ord">' + b.r.map(function (c) { return chip(c); }).join('<em>›</em>') + '</span></li>';
+    }).join('');
+    $('evidence').innerHTML = '<tbody>' + cols.map(function (c) { return '<tr><th scope="row">' + c.name + '</th><td>' + chip(c.order[0]) + '</td><td class="num">' + c.why + '</td></tr>'; }).join('') + '</tbody>';
+  })();
+
+  // ================= failure-rate matrix =================
+  var MX = { model: 'one' };
+  var MXC = [['cond', 'Head-to-head winner loses'], ['spoil', 'Dropping a loser changes the winner'], ['mono', 'More support costs the win'], ['maj', 'Majority’s first choice loses'], ['closer', 'Closest-on-average candidate loses']];
+  var MXR = [['plurality', 'Plurality', 'fixed'], ['irv', 'Instant runoff', 'fixed'], ['borda', 'Borda', 'fixed'], ['approval', 'Approval, fixed radius', 'fixed'], ['approval', 'Approval, relative', 'rel'], ['star', 'STAR', 'fixed'], ['minimax', 'Condorcet (minimax)', 'fixed']];
+  function matrix() {
+    var d = MC[MX.model], h = '<thead><tr><td></td>' + MXC.map(function (c) { return '<th scope="col">' + c[1] + '</th>'; }).join('') + '</tr></thead><tbody>';
+    MXR.forEach(function (r) {
+      var row = d[r[2]].rows[r[0]];
+      h += '<tr><th scope="row">' + r[1] + '</th>' + MXC.map(function (c) {
+        var v = row[c[0]];
+        if (c[0] === 'mono' && r[0] !== 'irv') return '<td class="never">never</td>';
+        var bg = seq(v / 60), L = rel(bg), ink = (L + 0.05) / 0.0533 > 1.05 / (L + 0.05) ? '#0b0b0b' : '#ffffff';
+        return '<td style="background:' + css(bg) + ';color:' + ink + '">' + (c[0] === 'mono' ? '≥ ' : '') + v.toFixed(1) + '%</td>';
+      }).join('') + '</tr>';
+    });
+    $('matrix').innerHTML = h + '</tbody>';
+  }
+  seg('c-mx', [['one', 'One cluster'], ['two', 'Two camps']], function () { return MX.model; }, function (v) { MX.model = v; matrix(); });
+
+  // ================= boot =================
+  new MapGrid('fmaps', 'fail'); new MapGrid('rmaps', 'regret');
+  readTheme();
+  applyPreset('squeeze'); syncPreset();
+  strips1.render(); strips2.render();
+  triPaint(); triDraw(); matrix();
+  function repaintAll() { if (grid) { grids.forEach(function (g) { g.paint(); }); legend(); request(0); } triPaint(); triDraw(); matrix(); }
+  setInterval(function () { if (readTheme()) repaintAll(); }, 1200);
+  if (window.ResizeObserver) new ResizeObserver(function () { request(0); triDraw(); strips1.place(); strips2.place(); }).observe(root);
+})();
+</script>
+</body>
+</html>
